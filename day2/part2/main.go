@@ -6,8 +6,10 @@ import (
 	"strings"
 )
 
+var PatternLength = 0
+
 func main() {
-	b, err := os.ReadFile("day_1_input.txt")
+	b, err := os.ReadFile("day_2_input.txt")
 	if err != nil {
 		panic(err)
 	}
@@ -24,26 +26,58 @@ func main() {
 		'b': 4,
 		'v': 5,
 	}
-	patternLength := len(translation)
+	translationInvert := map[int]rune{
+		0: 'r',
+		1: 'o',
+		2: 'y',
+		3: 'g',
+		4: 'b',
+		5: 'v',
+	}
+	_ = translationInvert
+
+	PatternLength = len(translation)
 
 	traveled := 0
 	current := 0
 
-	program := []int{}
+	commands := map[int]int{}
+	commandTotal := 0
+
 	for _, r := range lines[0] {
 		i := translation[r]
-		program = append(program, i)
+		commands[i]++
+		commandTotal++
 	}
 
-	for _, next := range program {
-		if current < next {
-			traveled += next - current
-		} else if current == next {
-			traveled += patternLength
-		} else if current > next {
-			traveled += (patternLength - current) + (next)
+	current = 0
+	for commandTotal > 0 {
+		potentialNext := current
+		for commands[potentialNext] <= 0 {
+			potentialNext--
+			if potentialNext < 0 {
+				potentialNext = PatternLength - 1
+			}
 		}
+
+		next := potentialNext
+
+		traveled += calculate(current, next)
+		commands[next]--
+		commandTotal--
 		current = next
 	}
+
 	fmt.Println(traveled)
+}
+
+func calculate(current, next int) int {
+	if current < next {
+		return next - current
+	} else if current == next {
+		return PatternLength
+	} else if current > next {
+		return (PatternLength - current) + (next)
+	}
+	return 0
 }

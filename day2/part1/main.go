@@ -7,7 +7,7 @@ import (
 )
 
 func main() {
-	b, err := os.ReadFile("day_1_input.txt")
+	b, err := os.ReadFile("day_2_input.txt")
 	if err != nil {
 		panic(err)
 	}
