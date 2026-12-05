@@ -2,7 +2,6 @@ package main
 
 import (
 	"fmt"
-	"math"
 	"os"
 	"strings"
 )
@@ -19,7 +18,7 @@ var colors = []rune{
 }
 
 func main() {
-	b, err := os.ReadFile("day_4_sample_input.txt")
+	b, err := os.ReadFile("day_4_input.txt")
 	if err != nil {
 		panic(err)
 	}
@@ -30,80 +29,35 @@ func main() {
 
 	barcode := strings.Join(lines, "")
 
-	pattern := solve("", 0, barcode)
+	patternLength := solve(barcode)
 
-	if debug {
-		fmt.Println(pattern, ":", len(pattern))
-	}
-	fmt.Println(len(pattern))
+	fmt.Println(patternLength)
 }
 
-func solve(pattern string, marker int, barcode string) string {
-	for i, r := range barcode {
-		if r == '?' {
-			patterns := []string{}
-			for _, c := range colors {
-				selectedBarcode := barcode[:i] + string(c) + barcode[i+1:]
-				patterns = append(patterns, solve(pattern, marker, selectedBarcode))
+func solve(barcode string) int {
+	patternLength := 1
+
+	found := false
+	for !found {
+		spots := map[int]string{}
+		found = true
+		for i, r := range barcode {
+			if r == '?' {
+				continue
 			}
-
-			min := math.MaxInt
-			pattern := ""
-			for _, p := range patterns {
-				if len(p) < min {
-					min = len(p)
-					pattern = p
-				}
+			location := i % patternLength
+			char, ok := spots[location]
+			if !ok {
+				spots[location] = string(r)
+				continue
 			}
-			return pattern
-		}
-
-		if canPatternMatch(pattern, barcode[:i+1]) {
-			continue
-		}
-
-		j := marker
-		for !canPatternMatch(pattern, barcode[:i+1]) {
-			pattern += string(barcode[j])
-			j++
-		}
-		marker = j
-	}
-	return pattern
-}
-
-func canPatternMatch(pattern string, test string) bool {
-	if pattern == "" {
-		return false
-	}
-
-	repeatedPattern := pattern
-	i := 1
-	for len(repeatedPattern) < len(test) {
-		repeatedPattern = strings.Repeat(pattern, i)
-		i++
-	}
-
-	for i := range test {
-		if repeatedPattern[i] != test[i] {
-			return false
+			if char != string(r) {
+				// invalid patternLength
+				patternLength += 1
+				found = false
+				break
+			}
 		}
 	}
-	return true
-}
-
-func allQuestionMarksOrOneKindOfCharacter(barcode string) bool {
-	characters := map[rune]int{}
-
-	for _, r := range barcode {
-		if r == '?' {
-			continue
-		}
-		characters[r]++
-	}
-
-	if len(characters) <= 1 {
-		return true
-	}
-	return false
+	return patternLength
 }
