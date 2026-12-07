@@ -3,6 +3,7 @@ package main
 import (
 	"aoc25/scan"
 	"fmt"
+	"math"
 	"os"
 	"strconv"
 	"strings"
@@ -36,6 +37,85 @@ func main() {
 	lines := strings.Split(input, "\n")
 	lines = lines[0 : len(lines)-1]
 
+	ops := parse(lines)
+	fmt.Println(solve(ops))
+}
+
+func solve(ops []opperand) int {
+	queue := map[int]bool{0: true}
+	track := map[int]bool{}
+
+	for {
+		v := math.MaxInt
+		for v = range queue {
+			break
+		}
+		if v == math.MaxInt {
+			break
+		}
+
+		for _, op := range ops {
+			next := calculate(v, op)
+			if next > 9999 {
+				continue
+			}
+			// add new value to the queue if its not already in there
+			_, inQueue := queue[next]
+			_, isTracked := track[next]
+			if !inQueue && !isTracked {
+				queue[next] = true
+			}
+			track[next] = true
+		}
+		// remove v from queue
+		delete(queue, v)
+	}
+
+	sum := 0
+	for k := range track {
+		sum += k
+	}
+	return sum
+}
+
+func calculate(current int, op opperand) int {
+	switch op.kind {
+	case opAppend:
+		if current == 0 {
+			return op.value
+		}
+		return current*10 + op.value
+	case opMultiply:
+		return current * op.value
+	case opDivide:
+		return current / op.value
+	case opConvert:
+		s := strconv.Itoa(current)
+		from := strconv.Itoa(op.from)
+		to := strconv.Itoa(op.to)
+		s = strings.Replace(s, from, to, -1)
+		result, err := strconv.Atoi(s)
+		if err != nil {
+			panic(err)
+		}
+		return result
+	case opOctal:
+		s := strconv.FormatInt(int64(current), 8)
+		result, err := strconv.Atoi(s)
+		if err != nil {
+			panic(err)
+		}
+		return result
+	case opBackspace:
+		if current < 10 {
+			return 0
+		}
+		return current / 10
+	}
+	panic("unknown op")
+}
+
+func parse(lines []string) []opperand {
 	ops := []opperand{}
 
 	for _, line := range lines {
@@ -88,67 +168,5 @@ func main() {
 			ops = append(ops, opperand{kind: opAppend, value: num})
 		}
 	}
-
-	numbers := map[int]bool{}
-
-	for _, op := range ops {
-		current := 0
-		nextValue := calculate(current, op)
-		numbers[nextValue] = true
-
-		for _, op := range ops {
-			current := nextValue
-			nextValue := calculate(current, op)
-			numbers[nextValue] = true
-
-			for _, op := range ops {
-				current := nextValue
-				nextValue := calculate(current, op)
-				numbers[nextValue] = true
-			}
-		}
-	}
-
-	sum := 0
-	for k := range numbers {
-		sum += k
-	}
-	fmt.Println(sum)
-}
-
-func calculate(current int, op opperand) int {
-	switch op.kind {
-	case opAppend:
-		if current == 0 {
-			return op.value
-		}
-		return current*10 + op.value
-	case opMultiply:
-		return current * op.value
-	case opDivide:
-		return current / op.value
-	case opConvert:
-		s := strconv.Itoa(current)
-		from := strconv.Itoa(op.from)
-		to := strconv.Itoa(op.to)
-		s = strings.Replace(s, from, to, -1)
-		result, err := strconv.Atoi(s)
-		if err != nil {
-			panic(err)
-		}
-		return result
-	case opOctal:
-		s := strconv.FormatInt(int64(current), 8)
-		result, err := strconv.Atoi(s)
-		if err != nil {
-			panic(err)
-		}
-		return result
-	case opBackspace:
-		if current < 10 {
-			return 0
-		}
-		return current / 10
-	}
-	panic("unknown op")
+	return ops
 }
