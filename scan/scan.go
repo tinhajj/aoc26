@@ -7,7 +7,7 @@ import (
 
 // Strings scans for contiguous sections of non whitespace
 func Strings(input string) []string {
-	exp := regexp.MustCompile(`\S`)
+	exp := regexp.MustCompile(`\S*`)
 	return exp.FindAllString(input, -1)
 }
 
