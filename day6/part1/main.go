@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"strconv"
 	"strings"
@@ -24,11 +25,26 @@ func main() {
 	connections := parse(lines)
 	adj := map[int][]int{}
 	for _, connection := range connections {
-		add(adj, connection)
+		adjAdd(adj, connection)
 	}
+
+	lightsWith4Connections := []int{}
+	ignoredLights := []int{}
+	for light, connectedLights := range adj {
+		if len(connectedLights) >= 4 {
+			lightsWith4Connections = append(lightsWith4Connections, light)
+		}
+	}
+	for {
+		if len(lightsWith4Connections) == 0 {
+			break
+		}
+	}
+
+	fmt.Println(lightsWith4Connections[0])
 }
 
-func add(adj map[int][]int, c connection) {
+func adjAdd(adj map[int][]int, c connection) {
 	from := c.from
 	to := c.to
 
@@ -40,6 +56,18 @@ func add(adj map[int][]int, c connection) {
 	if !ok {
 		toAdjacents = []int{}
 	}
+
+	adj[from] = sliceAdd(fromAdjacents, to)
+	adj[to] = sliceAdd(toAdjacents, from)
+}
+
+func sliceAdd(s []int, v int) []int {
+	for _, other := range s {
+		if other == v {
+			return s
+		}
+	}
+	return append(s, v)
 }
 
 func parse(lines []string) []connection {
@@ -65,4 +93,5 @@ func parse(lines []string) []connection {
 			})
 		}
 	}
+	return connections
 }
