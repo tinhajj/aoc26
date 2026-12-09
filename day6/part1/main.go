@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -36,12 +37,34 @@ func main() {
 		}
 	}
 	for {
-		if len(lightsWith4Connections) == 0 {
+		if len(lightsWith4Connections) <= 1 {
 			break
+		}
+		for _, light := range lightsWith4Connections {
+			isConnectedToLightsWith4ConnectionsNotIncludingIgnoredLights(adj, ignoredLights, light)
 		}
 	}
 
 	fmt.Println(lightsWith4Connections[0])
+}
+
+func isConnectedToLightsWith4ConnectionsNotIncludingIgnoredLights(adj map[int][]int, ignoredLights []int, light int) bool {
+	otherLights := adj[light]
+	for _, otherLight := range otherLights {
+		if len(adj[otherLight]) < 4 || containsIgnoredLight(ignoredLights, otherLights) {
+			return false
+		}
+	}
+	return true
+}
+
+func containsIgnoredLight(ignored []int, lights []int) bool {
+	for _, l := range lights {
+		if slices.Contains(ignored, l) {
+			return true
+		}
+	}
+	return false
 }
 
 func adjAdd(adj map[int][]int, c connection) {
