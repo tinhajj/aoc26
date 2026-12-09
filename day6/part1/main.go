@@ -14,7 +14,7 @@ type connection struct {
 }
 
 func main() {
-	b, err := os.ReadFile("day_6_sample_input.txt")
+	b, err := os.ReadFile("day_6_input.txt")
 	if err != nil {
 		panic(err)
 	}
@@ -40,8 +40,19 @@ func main() {
 		if len(lightsWith4Connections) <= 1 {
 			break
 		}
-		for _, light := range lightsWith4Connections {
-			isConnectedToLightsWith4ConnectionsNotIncludingIgnoredLights(adj, ignoredLights, light)
+		invalidLightsIndices := []int{}
+		newIgnoredLights := []int{}
+		for i, light := range lightsWith4Connections {
+			if !isConnectedToLightsWith4ConnectionsNotIncludingIgnoredLights(adj, ignoredLights, light) {
+				newIgnoredLights = append(newIgnoredLights, light)
+				invalidLightsIndices = append(invalidLightsIndices, i)
+			}
+		}
+
+		ignoredLights = append(ignoredLights, newIgnoredLights...)
+		slices.Reverse(invalidLightsIndices)
+		for _, invalidLightIndex := range invalidLightsIndices {
+			lightsWith4Connections = slices.Delete(lightsWith4Connections, invalidLightIndex, invalidLightIndex+1)
 		}
 	}
 
