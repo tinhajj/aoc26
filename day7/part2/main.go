@@ -111,12 +111,70 @@ func main() {
 			fmt.Printf("%+v\n", location)
 		}
 	}
-	fmt.Println(locations["WQGKGN"])
-	point := solve(locations["WQGKGN"], locations)
-	fmt.Printf("is at %d,%d", point.X, point.Y)
+	p := Find(locations, "SHOVEL")
+	fmt.Println("SHOVEL is at", p)
 }
 
-func solve(l *Location, locations map[string]*Location) Point {
+func Find(locations map[string]*Location, target string) Point {
+	if _, ok := locations[target]; ok {
+		return FindExplicit(locations, target)
+	} else {
+		return FindImplicit(locations, target)
+	}
+}
+
+func FindImplicit(locations map[string]*Location, target string) Point {
+	for _, location := range locations {
+		if location.ID == target && location.Kind == LocationKindExact {
+			return location.Point
+		}
+		if location.ID == target {
+			panic("shouldn't be looking for a known target implicitly")
+		}
+		switch location.Kind {
+		case LocationKindBetween:
+			first := location.Between[0]
+			second := location.Between[1]
+			if first == target {
+				// figure out this location's coordinates and second
+				locationCord := FindImplicit(locations, location.ID)
+				secondCord := Find(locations, second)
+				deltaX := secondCord.X - locationCord.X
+				deltaY := secondCord.Y - locationCord.Y
+				p := Point{
+					X: locationCord.X + deltaX,
+					Y: locationCord.Y + deltaY,
+				}
+				return p
+			} else if second == target {
+				// figure out this location's coordinates and second
+				locationCord := FindImplicit(locations, location.ID)
+				firstCord := Find(locations, first)
+				deltaX := locationCord.X - firstCord.X
+				deltaY := locationCord.Y - firstCord.Y
+				p := Point{
+					X: locationCord.X + deltaX,
+					Y: locationCord.Y + deltaY,
+				}
+				return p
+			}
+		case LocationKindRelative:
+			relative := location.Relative
+			if relative.To == target {
+				cords := FindImplicit(locations, location.ID)
+				p := Point{
+					X: cords.X + (relative.Delta.X * -1),
+					Y: cords.Y + (relative.Delta.Y * -1),
+				}
+				return p
+			}
+		}
+	}
+	panic("no way to get location at all")
+}
+
+func FindExplicit(locations map[string]*Location, target string) Point {
+	l := locations[target]
 	switch l.Kind {
 	case LocationKindExact:
 		return l.Point
@@ -124,10 +182,10 @@ func solve(l *Location, locations map[string]*Location) Point {
 		first := locations[l.Between[0]]
 		second := locations[l.Between[1]]
 		if first.Point == UnknownPoint {
-			solve(first, locations)
+			Find(locations, first.ID)
 		}
 		if second.Point == UnknownPoint {
-			solve(second, locations)
+			Find(locations, second.ID)
 		}
 		x := first.Point.X + ((second.Point.X - first.Point.X) / 2)
 		y := first.Point.Y + ((second.Point.Y - first.Point.Y) / 2)
@@ -138,7 +196,7 @@ func solve(l *Location, locations map[string]*Location) Point {
 	case LocationKindRelative:
 		other := locations[l.Relative.To]
 		if other.Point == UnknownPoint {
-			solve(other, locations)
+			Find(locations, other.ID)
 		}
 
 		l.Kind = LocationKindExact
@@ -146,5 +204,4 @@ func solve(l *Location, locations map[string]*Location) Point {
 		return l.Point
 	}
 	panic("unknown location kind")
-	return UnknownPoint
 }
