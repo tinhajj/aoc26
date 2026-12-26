@@ -111,14 +111,16 @@ func main() {
 			fmt.Printf("%+v\n", location)
 		}
 	}
-	p := Find(locations, "SHOVEL")
+	p := Find(locations, "X")
 	fmt.Println("SHOVEL is at", p)
 }
 
 func Find(locations map[string]*Location, target string) Point {
 	if _, ok := locations[target]; ok {
+		fmt.Printf("doing an explicit search for %s\n", target)
 		return FindExplicit(locations, target)
 	} else {
+		fmt.Printf("doing an implicit search for %s\n", target)
 		return FindImplicit(locations, target)
 	}
 }
@@ -129,7 +131,7 @@ func FindImplicit(locations map[string]*Location, target string) Point {
 			return location.Point
 		}
 		if location.ID == target {
-			panic("shouldn't be looking for a known target implicitly")
+			continue
 		}
 		switch location.Kind {
 		case LocationKindBetween:
