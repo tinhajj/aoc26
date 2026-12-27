@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"maps"
 	"os"
 	"regexp"
 	"strconv"
@@ -62,7 +63,7 @@ func main() {
 }
 
 func Find(target string) *LocationHint {
-	return FindExplicit(target)
+	return FindExplicit(target, make(map[*LocationHint]bool))
 }
 
 // func FindImplicit(locations []*LocationHint, target string) Point {
@@ -115,54 +116,204 @@ func Find(target string) *LocationHint {
 // 	panic("no way to get location at all")
 // }
 
-func FindExplicit(target string) *LocationHint {
-	relevantHints := FindHintsForLocation(target)
+func FindExplicit(target string, visited map[*LocationHint]bool) *LocationHint {
+	hints := FindAllHintsForLocation(target, visited)
 
-	for _, hint := range relevantHints {
+	for _, hint := range hints {
 		if hint.Kind == HintKindExact {
 			return hint
 		}
 	}
 
-	for _, hint := range relevantHints {
-		switch hint.Kind {
-		case HintKindExact:
-			return hint
-		case HintKindBetween:
-			first := FindHintsForLocation(hint.Between[0])[0]
-			second := FindHintsForLocation(hint.Between[1])[0]
-			if first.Point == UnknownPoint {
-				first = FindExplicit(first.ID)
-			}
-			if second.Point == UnknownPoint {
-				second = FindExplicit(second.ID)
-			}
-			x := first.Point.X + ((second.Point.X - first.Point.X) / 2)
-			y := first.Point.Y + ((second.Point.Y - first.Point.Y) / 2)
+	for _, hint := range hints {
+		visited = maps.Clone(visited)
+		visited[hint] = true
 
-			exactHint := &LocationHint{
-				ID:    target,
-				Kind:  HintKindExact,
-				Point: Point{x, y},
-			}
-			HINTS = append(HINTS, exactHint)
-			return exactHint
-		case HintKindRelative:
-			other := FindHintsForLocation(hint.Relative.To)[0]
-			if other.Point == UnknownPoint {
-				FindExplicit(other.ID)
-			}
+		if hint.ID == target {
+			switch hint.Kind {
+			case HintKindBetween:
+				var firsts = []*LocationHint{}
+				var first *LocationHint = nil
 
-			exactHint := &LocationHint{
-				ID:    target,
-				Kind:  HintKindExact,
-				Point: Point{other.Point.X + hint.Relative.Delta.X, other.Point.Y + hint.Relative.Delta.Y},
+				firsts = FindAllHintsForLocation(hint.Between[0], visited)
+
+				for _, f := range firsts {
+					if f.Kind == HintKindExact {
+						first = f
+						break
+					}
+				}
+
+				if first == nil {
+					for _, f := range firsts {
+						result := FindExplicit(f.ID, visited)
+						if result != nil {
+							first = result
+							break
+						}
+					}
+				}
+
+				var seconds = []*LocationHint{}
+				var second *LocationHint = nil
+
+				seconds = FindAllHintsForLocation(hint.Between[1], visited)
+
+				for _, f := range seconds {
+					if f.Kind == HintKindExact {
+						second = f
+						break
+					}
+				}
+
+				if second == nil {
+					for _, f := range seconds {
+						result := FindExplicit(f.ID, visited)
+						if result != nil {
+							second = result
+							break
+						}
+					}
+				}
+
+				if first == nil || second == nil {
+					return nil
+				}
+
+				x := first.Point.X + ((second.Point.X - first.Point.X) / 2)
+				y := first.Point.Y + ((second.Point.Y - first.Point.Y) / 2)
+
+				exactHint := &LocationHint{
+					ID:    target,
+					Kind:  HintKindExact,
+					Point: Point{x, y},
+				}
+				HINTS = append(HINTS, exactHint)
+				return exactHint
+			case HintKindRelative:
+				var others = []*LocationHint{}
+				var other *LocationHint = nil
+
+				others = FindAllHintsForLocation(hint.Relative.To, visited)
+
+				for _, o := range others {
+					if o.Kind == HintKindExact {
+						other = o
+						break
+					}
+				}
+
+				if other == nil {
+					for _, o := range others {
+						result := FindExplicit(o.ID, visited)
+						if result != nil {
+							other = result
+							break
+						}
+					}
+				}
+
+				if other == nil {
+					return nil
+				}
+
+				exactHint := &LocationHint{
+					ID:    target,
+					Kind:  HintKindExact,
+					Point: Point{other.Point.X + hint.Relative.Delta.X, other.Point.Y + hint.Relative.Delta.Y},
+				}
+				HINTS = append(HINTS, exactHint)
+				return exactHint
 			}
-			HINTS = append(HINTS, exactHint)
-			return exactHint
+		} else {
+			switch hint.Kind {
+			case HintKindBetween:
+				first := hint.Between[0]
+				second := hint.Between[1]
+				if first == target {
+					// figure out this location's coordinates and second
+					targetLocation := FindExplicit(target, visited)
+					secondLocation := FindExplicit(target, visited)
+					if targetLocation == nil || secondLocation == nil {
+						continue
+					}
+					deltaX := secondLocation.Point.X - targetLocation.Point.X
+					deltaY := secondLocation.Point.Y - targetLocation.Point.Y
+
+					exactHint := &LocationHint{
+						ID:   target,
+						Kind: HintKindExact,
+						Point: Point{
+							X: targetLocation.Point.X + deltaX,
+							Y: targetLocation.Point.Y + deltaY,
+						},
+					}
+					HINTS = append(HINTS, exactHint)
+					return exactHint
+				} else if second == target {
+					// figure out this location's coordinates and second
+					targetLocation := FindExplicit(target, visited)
+					firstLocation := FindExplicit(first, visited)
+					if targetLocation == nil || firstLocation == nil {
+						continue
+					}
+					deltaX := targetLocation.Point.X - firstLocation.Point.X
+					deltaY := targetLocation.Point.Y - firstLocation.Point.Y
+					exactHint := &LocationHint{
+						ID:   target,
+						Kind: HintKindExact,
+						Point: Point{
+							X: targetLocation.Point.X + deltaX,
+							Y: targetLocation.Point.Y + deltaY,
+						},
+					}
+					return exactHint
+				}
+			case HintKindRelative:
+				if hint.Relative.To == target {
+					h := FindExplicit(target, visited)
+					if h == nil {
+						continue
+					}
+					exactHint := &LocationHint{
+						ID:   target,
+						Kind: HintKindExact,
+						Point: Point{
+							X: h.Point.X + (hint.Relative.Delta.X * -1),
+							Y: h.Point.Y + (hint.Relative.Delta.Y * -1),
+						},
+					}
+					return exactHint
+				}
+			}
 		}
 	}
-	panic("unknown location kind")
+	return nil
+}
+
+func FindAllHintsForLocation(target string, exclude map[*LocationHint]bool) []*LocationHint {
+	finds := []*LocationHint{}
+	for _, hint := range HINTS {
+		if exclude[hint] == true {
+			continue
+		}
+
+		if hint.ID == target {
+			finds = append(finds, hint)
+			continue
+		}
+		switch hint.Kind {
+		case HintKindBetween:
+			if hint.Between[0] == target || hint.Between[1] == target {
+				finds = append(finds, hint)
+			}
+		case HintKindRelative:
+			if hint.Relative.To == target {
+				finds = append(finds, hint)
+			}
+		}
+	}
+	return finds
 }
 
 func FindHintsForLocation(target string) []*LocationHint {
@@ -173,6 +324,23 @@ func FindHintsForLocation(target string) []*LocationHint {
 		}
 	}
 	return finds
+}
+
+func FindHintsMentioningLocation(target string) []*LocationHint {
+	hints := []*LocationHint{}
+	for _, hint := range HINTS {
+		switch hint.Kind {
+		case HintKindBetween:
+			if hint.Between[0] == target || hint.Between[1] == target {
+				hints = append(hints, hint)
+			}
+		case HintKindRelative:
+			if hint.Relative.To == target {
+				hints = append(hints, hint)
+			}
+		}
+	}
+	return hints
 }
 
 func Parse(lines []string) []*LocationHint {
