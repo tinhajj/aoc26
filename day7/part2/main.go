@@ -9,7 +9,7 @@ import (
 	"strings"
 )
 
-var DEBUG = true
+var DEBUG = false
 var HINTS = []*LocationHint{}
 
 type Point struct {
@@ -42,7 +42,7 @@ const (
 )
 
 func main() {
-	b, err := os.ReadFile("day_7_input.txt")
+	b, err := os.ReadFile("day_7_sample_input.txt")
 	if err != nil {
 		panic(err)
 	}
@@ -58,65 +58,13 @@ func main() {
 			fmt.Printf("%+v\n", hint)
 		}
 	}
-	p := Find("SHOVEL")
-	fmt.Println("SHOVEL is at", p)
+
+	target := "X"
+	p := Find(target, make(map[*LocationHint]bool))
+	fmt.Println(target, "is at", p)
 }
 
-func Find(target string) *LocationHint {
-	return FindExplicit(target, make(map[*LocationHint]bool))
-}
-
-// func FindImplicit(locations []*LocationHint, target string) Point {
-// 	for _, location := range locations {
-// 		if location.ID == target && location.Kind == HintKindExact {
-// 			return location.Point
-// 		}
-// 		if location.ID == target {
-// 			continue
-// 		}
-// 		switch location.Kind {
-// 		case HintKindBetween:
-// 			first := location.Between[0]
-// 			second := location.Between[1]
-// 			if first == target {
-// 				// figure out this location's coordinates and second
-// 				locationCord := FindImplicit(locations, location.ID)
-// 				secondCord := Find(locations, second)
-// 				deltaX := secondCord.X - locationCord.X
-// 				deltaY := secondCord.Y - locationCord.Y
-// 				p := Point{
-// 					X: locationCord.X + deltaX,
-// 					Y: locationCord.Y + deltaY,
-// 				}
-// 				return p
-// 			} else if second == target {
-// 				// figure out this location's coordinates and second
-// 				locationCord := FindImplicit(locations, location.ID)
-// 				firstCord := Find(locations, first)
-// 				deltaX := locationCord.X - firstCord.X
-// 				deltaY := locationCord.Y - firstCord.Y
-// 				p := Point{
-// 					X: locationCord.X + deltaX,
-// 					Y: locationCord.Y + deltaY,
-// 				}
-// 				return p
-// 			}
-// 		case HintKindRelative:
-// 			relative := location.Relative
-// 			if relative.To == target {
-// 				cords := FindImplicit(locations, location.ID)
-// 				p := Point{
-// 					X: cords.X + (relative.Delta.X * -1),
-// 					Y: cords.Y + (relative.Delta.Y * -1),
-// 				}
-// 				return p
-// 			}
-// 		}
-// 	}
-// 	panic("no way to get location at all")
-// }
-
-func FindExplicit(target string, visited map[*LocationHint]bool) *LocationHint {
+func Find(target string, visited map[*LocationHint]bool) *LocationHint {
 	hints := FindAllHintsForLocation(target, visited)
 
 	for _, hint := range hints {
@@ -146,7 +94,7 @@ func FindExplicit(target string, visited map[*LocationHint]bool) *LocationHint {
 
 				if first == nil {
 					for _, f := range firsts {
-						result := FindExplicit(f.ID, visited)
+						result := Find(f.ID, visited)
 						if result != nil {
 							first = result
 							break
@@ -168,7 +116,7 @@ func FindExplicit(target string, visited map[*LocationHint]bool) *LocationHint {
 
 				if second == nil {
 					for _, f := range seconds {
-						result := FindExplicit(f.ID, visited)
+						result := Find(f.ID, visited)
 						if result != nil {
 							second = result
 							break
@@ -205,7 +153,7 @@ func FindExplicit(target string, visited map[*LocationHint]bool) *LocationHint {
 
 				if other == nil {
 					for _, o := range others {
-						result := FindExplicit(o.ID, visited)
+						result := Find(o.ID, visited)
 						if result != nil {
 							other = result
 							break
@@ -232,8 +180,8 @@ func FindExplicit(target string, visited map[*LocationHint]bool) *LocationHint {
 				second := hint.Between[1]
 				if first == target {
 					// figure out this location's coordinates and second
-					targetLocation := FindExplicit(target, visited)
-					secondLocation := FindExplicit(target, visited)
+					targetLocation := Find(target, visited)
+					secondLocation := Find(target, visited)
 					if targetLocation == nil || secondLocation == nil {
 						continue
 					}
@@ -252,8 +200,8 @@ func FindExplicit(target string, visited map[*LocationHint]bool) *LocationHint {
 					return exactHint
 				} else if second == target {
 					// figure out this location's coordinates and second
-					targetLocation := FindExplicit(target, visited)
-					firstLocation := FindExplicit(first, visited)
+					targetLocation := Find(target, visited)
+					firstLocation := Find(first, visited)
 					if targetLocation == nil || firstLocation == nil {
 						continue
 					}
@@ -271,7 +219,7 @@ func FindExplicit(target string, visited map[*LocationHint]bool) *LocationHint {
 				}
 			case HintKindRelative:
 				if hint.Relative.To == target {
-					h := FindExplicit(target, visited)
+					h := Find(target, visited)
 					if h == nil {
 						continue
 					}
