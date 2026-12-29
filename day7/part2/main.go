@@ -42,7 +42,7 @@ const (
 )
 
 func main() {
-	b, err := os.ReadFile("day_7_sample_input.txt")
+	b, err := os.ReadFile("day_7_input.txt")
 	if err != nil {
 		panic(err)
 	}
@@ -180,46 +180,46 @@ func Find(target string, visited map[*LocationHint]bool) *LocationHint {
 				second := hint.Between[1]
 				if first == target {
 					// figure out this location's coordinates and second
-					targetLocation := Find(target, visited)
-					secondLocation := Find(target, visited)
-					if targetLocation == nil || secondLocation == nil {
+					foundHint := Find(hint.ID, visited)
+					secondHint := Find(second, visited)
+					if foundHint == nil || secondHint == nil {
 						continue
 					}
-					deltaX := secondLocation.Point.X - targetLocation.Point.X
-					deltaY := secondLocation.Point.Y - targetLocation.Point.Y
+					deltaX := secondHint.Point.X - foundHint.Point.X
+					deltaY := secondHint.Point.Y - foundHint.Point.Y
 
 					exactHint := &LocationHint{
 						ID:   target,
 						Kind: HintKindExact,
 						Point: Point{
-							X: targetLocation.Point.X + deltaX,
-							Y: targetLocation.Point.Y + deltaY,
+							X: foundHint.Point.X + deltaX,
+							Y: foundHint.Point.Y + deltaY,
 						},
 					}
 					HINTS = append(HINTS, exactHint)
 					return exactHint
 				} else if second == target {
 					// figure out this location's coordinates and second
-					targetLocation := Find(target, visited)
-					firstLocation := Find(first, visited)
-					if targetLocation == nil || firstLocation == nil {
+					foundHint := Find(hint.ID, visited)
+					firstHint := Find(first, visited)
+					if foundHint == nil || firstHint == nil {
 						continue
 					}
-					deltaX := targetLocation.Point.X - firstLocation.Point.X
-					deltaY := targetLocation.Point.Y - firstLocation.Point.Y
+					deltaX := foundHint.Point.X - firstHint.Point.X
+					deltaY := foundHint.Point.Y - firstHint.Point.Y
 					exactHint := &LocationHint{
 						ID:   target,
 						Kind: HintKindExact,
 						Point: Point{
-							X: targetLocation.Point.X + deltaX,
-							Y: targetLocation.Point.Y + deltaY,
+							X: foundHint.Point.X + deltaX,
+							Y: foundHint.Point.Y + deltaY,
 						},
 					}
 					return exactHint
 				}
 			case HintKindRelative:
 				if hint.Relative.To == target {
-					h := Find(target, visited)
+					h := Find(hint.ID, visited)
 					if h == nil {
 						continue
 					}
