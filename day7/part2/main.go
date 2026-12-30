@@ -2,7 +2,6 @@ package main
 
 import (
 	"fmt"
-	"maps"
 	"os"
 	"regexp"
 	"strconv"
@@ -42,7 +41,7 @@ const (
 )
 
 func main() {
-	b, err := os.ReadFile("day_7_input.txt")
+	b, err := os.ReadFile("day_7_sample_input.txt")
 	if err != nil {
 		panic(err)
 	}
@@ -53,242 +52,215 @@ func main() {
 
 	HINTS = Parse(lines)
 
+	betweenHints := []*LocationHint{}
+	relativeHints := []*LocationHint{}
+
+	for _, hint := range HINTS {
+		switch hint.Kind {
+		case HintKindBetween:
+			betweenHints = append(betweenHints, hint)
+		case HintKindRelative:
+			relativeHints = append(relativeHints, hint)
+		}
+	}
+
 	if DEBUG {
 		for _, hint := range HINTS {
 			fmt.Printf("%+v\n", hint)
 		}
 	}
 
-	target := "X"
-	p := Find(target, make(map[*LocationHint]bool))
-	fmt.Println(target, "is at", p)
-}
-
-func Find(target string, visited map[*LocationHint]bool) *LocationHint {
-	hints := FindAllHintsForLocation(target, visited)
-
-	for _, hint := range hints {
+	locations := map[string]Point{}
+	for _, hint := range HINTS {
 		if hint.Kind == HintKindExact {
-			return hint
+			locations[hint.ID] = hint.Point
 		}
 	}
 
-	for _, hint := range hints {
-		visited = maps.Clone(visited)
-		visited[hint] = true
+	locationNames := map[string]bool{}
 
-		if hint.ID == target {
-			switch hint.Kind {
-			case HintKindBetween:
-				var firsts = []*LocationHint{}
-				var first *LocationHint = nil
-
-				firsts = FindAllHintsForLocation(hint.Between[0], visited)
-
-				for _, f := range firsts {
-					if f.Kind == HintKindExact {
-						first = f
-						break
-					}
-				}
-
-				if first == nil {
-					for _, f := range firsts {
-						result := Find(f.ID, visited)
-						if result != nil {
-							first = result
-							break
-						}
-					}
-				}
-
-				var seconds = []*LocationHint{}
-				var second *LocationHint = nil
-
-				seconds = FindAllHintsForLocation(hint.Between[1], visited)
-
-				for _, f := range seconds {
-					if f.Kind == HintKindExact {
-						second = f
-						break
-					}
-				}
-
-				if second == nil {
-					for _, f := range seconds {
-						result := Find(f.ID, visited)
-						if result != nil {
-							second = result
-							break
-						}
-					}
-				}
-
-				if first == nil || second == nil {
-					return nil
-				}
-
-				x := first.Point.X + ((second.Point.X - first.Point.X) / 2)
-				y := first.Point.Y + ((second.Point.Y - first.Point.Y) / 2)
-
-				exactHint := &LocationHint{
-					ID:    target,
-					Kind:  HintKindExact,
-					Point: Point{x, y},
-				}
-				HINTS = append(HINTS, exactHint)
-				return exactHint
-			case HintKindRelative:
-				var others = []*LocationHint{}
-				var other *LocationHint = nil
-
-				others = FindAllHintsForLocation(hint.Relative.To, visited)
-
-				for _, o := range others {
-					if o.Kind == HintKindExact {
-						other = o
-						break
-					}
-				}
-
-				if other == nil {
-					for _, o := range others {
-						result := Find(o.ID, visited)
-						if result != nil {
-							other = result
-							break
-						}
-					}
-				}
-
-				if other == nil {
-					return nil
-				}
-
-				exactHint := &LocationHint{
-					ID:    target,
-					Kind:  HintKindExact,
-					Point: Point{other.Point.X + hint.Relative.Delta.X, other.Point.Y + hint.Relative.Delta.Y},
-				}
-				HINTS = append(HINTS, exactHint)
-				return exactHint
-			}
-		} else {
-			switch hint.Kind {
-			case HintKindBetween:
-				first := hint.Between[0]
-				second := hint.Between[1]
-				if first == target {
-					// figure out this location's coordinates and second
-					foundHint := Find(hint.ID, visited)
-					secondHint := Find(second, visited)
-					if foundHint == nil || secondHint == nil {
-						continue
-					}
-					deltaX := secondHint.Point.X - foundHint.Point.X
-					deltaY := secondHint.Point.Y - foundHint.Point.Y
-
-					exactHint := &LocationHint{
-						ID:   target,
-						Kind: HintKindExact,
-						Point: Point{
-							X: foundHint.Point.X + deltaX,
-							Y: foundHint.Point.Y + deltaY,
-						},
-					}
-					HINTS = append(HINTS, exactHint)
-					return exactHint
-				} else if second == target {
-					// figure out this location's coordinates and second
-					foundHint := Find(hint.ID, visited)
-					firstHint := Find(first, visited)
-					if foundHint == nil || firstHint == nil {
-						continue
-					}
-					deltaX := foundHint.Point.X - firstHint.Point.X
-					deltaY := foundHint.Point.Y - firstHint.Point.Y
-					exactHint := &LocationHint{
-						ID:   target,
-						Kind: HintKindExact,
-						Point: Point{
-							X: foundHint.Point.X + deltaX,
-							Y: foundHint.Point.Y + deltaY,
-						},
-					}
-					return exactHint
-				}
-			case HintKindRelative:
-				if hint.Relative.To == target {
-					h := Find(hint.ID, visited)
-					if h == nil {
-						continue
-					}
-					exactHint := &LocationHint{
-						ID:   target,
-						Kind: HintKindExact,
-						Point: Point{
-							X: h.Point.X + (hint.Relative.Delta.X * -1),
-							Y: h.Point.Y + (hint.Relative.Delta.Y * -1),
-						},
-					}
-					return exactHint
-				}
-			}
-		}
-	}
-	return nil
-}
-
-func FindAllHintsForLocation(target string, exclude map[*LocationHint]bool) []*LocationHint {
-	finds := []*LocationHint{}
-	for _, hint := range HINTS {
-		if exclude[hint] == true {
-			continue
-		}
-
-		if hint.ID == target {
-			finds = append(finds, hint)
-			continue
-		}
-		switch hint.Kind {
-		case HintKindBetween:
-			if hint.Between[0] == target || hint.Between[1] == target {
-				finds = append(finds, hint)
-			}
-		case HintKindRelative:
-			if hint.Relative.To == target {
-				finds = append(finds, hint)
-			}
-		}
-	}
-	return finds
-}
-
-func FindHintsForLocation(target string) []*LocationHint {
-	finds := []*LocationHint{}
-	for _, hint := range HINTS {
-		if hint.ID == target {
-			finds = append(finds, hint)
-		}
-	}
-	return finds
-}
-
-func FindHintsMentioningLocation(target string) []*LocationHint {
-	hints := []*LocationHint{}
 	for _, hint := range HINTS {
 		switch hint.Kind {
+		case HintKindExact:
+			locationNames[hint.ID] = true
 		case HintKindBetween:
-			if hint.Between[0] == target || hint.Between[1] == target {
-				hints = append(hints, hint)
-			}
+			locationNames[hint.ID] = true
+			locationNames[hint.Between[0]] = true
+			locationNames[hint.Between[1]] = true
 		case HintKindRelative:
-			if hint.Relative.To == target {
-				hints = append(hints, hint)
-			}
+			locationNames[hint.ID] = true
+			locationNames[hint.Relative.To] = true
 		}
 	}
-	return hints
+
+	solved := len(locations)
+	for solved > 0 {
+		solved = 0
+		for _, hint := range HINTS {
+			if hint.Kind == HintKindExact {
+				continue
+			}
+
+			switch hint.Kind {
+			case HintKindBetween:
+				totalKnown := 0
+				centerLocation, centerKnown := locations[hint.ID]
+				leftLocation, leftKnown := locations[hint.Between[0]]
+				rightLocation, rightKnown := locations[hint.Between[1]]
+				if centerKnown {
+					totalKnown++
+				}
+				if leftKnown {
+					totalKnown++
+				}
+				if rightKnown {
+					totalKnown++
+				}
+				if totalKnown == 1 || totalKnown == 3 {
+					continue
+				}
+				if totalKnown == 2 {
+					solved++
+				}
+				if leftKnown && rightKnown {
+					locations[hint.ID] = Point{
+						X: leftLocation.X + ((rightLocation.X - leftLocation.X) / 2),
+						Y: leftLocation.Y + ((rightLocation.Y - leftLocation.Y) / 2),
+					}
+				}
+				if leftKnown && centerKnown {
+					deltaX := centerLocation.X - leftLocation.X
+					deltaY := centerLocation.Y - leftLocation.Y
+
+					locations[hint.Between[1]] = Point{
+						X: centerLocation.X + deltaX,
+						Y: centerLocation.Y + deltaY,
+					}
+				}
+				if rightKnown && centerKnown {
+					deltaX := rightLocation.X - centerLocation.X
+					deltaY := rightLocation.Y - centerLocation.Y
+
+					locations[hint.Between[0]] = Point{
+						X: centerLocation.X - deltaX,
+						Y: centerLocation.Y - deltaY,
+					}
+				}
+			case HintKindRelative:
+				hintLocation, hintKnown := locations[hint.ID]
+				relativeLocation, relativeKnown := locations[hint.Relative.To]
+
+				if hintKnown && relativeKnown {
+					continue
+				}
+
+				if relativeKnown {
+					solved++
+					locations[hint.ID] = Point{
+						X: relativeLocation.X + hint.Relative.Delta.X,
+						Y: relativeLocation.Y + hint.Relative.Delta.Y,
+					}
+				}
+
+				if hintKnown {
+					solved++
+					locations[hint.Relative.To] = Point{
+						X: hintLocation.X - hint.Relative.Delta.X,
+						Y: hintLocation.Y - hint.Relative.Delta.Y,
+					}
+				}
+			}
+		}
+
+		// advanced solves
+		// known between value, that is between locations that have a relative hint
+		if solved == 0 {
+			betweenHintsWithKnownCenter := []*LocationHint{}
+			for _, bh := range betweenHints {
+				if _, ok := locations[bh.ID]; ok {
+					betweenHintsWithKnownCenter = append(betweenHintsWithKnownCenter, bh)
+				}
+			}
+			for name := range locationNames {
+				if _, ok := locations[name]; ok {
+					continue
+				}
+				missingLocation := name
+
+				betweeners := []*LocationHint{}
+				for _, bh := range betweenHintsWithKnownCenter {
+					if bh.Between[0] == missingLocation || bh.Between[1] == missingLocation {
+						betweeners = append(betweeners, bh)
+					}
+				}
+
+				relatives := []*LocationHint{}
+				for _, rh := range relativeHints {
+					if rh.Relative.To == missingLocation || rh.ID == missingLocation {
+						relatives = append(relatives, rh)
+					}
+				}
+
+				for _, bh := range betweeners {
+					for _, rh := range relatives {
+						if bh.Between[0] == rh.ID || bh.Between[1] == rh.ID {
+							var deltaToOther Point
+							if rh.ID == missingLocation {
+								deltaToOther = rh.Relative.Delta
+							} else {
+								deltaToOther = Point{
+									X: rh.Relative.Delta.X * -1,
+									Y: rh.Relative.Delta.Y * -1,
+								}
+							}
+
+							deltaHalf := Point{
+								X: deltaToOther.X / 2,
+								Y: deltaToOther.Y / 2,
+							}
+							if bh.Between[0] == missingLocation {
+								solved = 1
+								known := locations[bh.ID]
+								locations[missingLocation] = Point{
+									X: known.X - deltaHalf.X,
+									Y: known.Y - deltaHalf.Y,
+								}
+								locations[bh.Between[1]] = Point{
+									X: known.X + deltaHalf.X,
+									Y: known.Y + deltaHalf.Y,
+								}
+							} else {
+								solved = 1
+								known := locations[bh.ID]
+								locations[missingLocation] = Point{
+									X: known.X + deltaHalf.X,
+									Y: known.Y + deltaHalf.Y,
+								}
+								locations[bh.Between[1]] = Point{
+									X: known.X - deltaHalf.X,
+									Y: known.Y - deltaHalf.Y,
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+
+		if solved == 0 {
+		}
+	}
+
+	fmt.Println(len(locationNames), "locations")
+	fmt.Println(len(locations), "found locations")
+	exactHints := 0
+	for _, hint := range HINTS {
+		if hint.Kind == HintKindExact {
+			exactHints++
+		}
+	}
+	fmt.Println(exactHints, "exact hints")
+	fmt.Println(locations["X"])
 }
 
 func Parse(lines []string) []*LocationHint {
